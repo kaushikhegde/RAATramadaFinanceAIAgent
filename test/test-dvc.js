@@ -557,7 +557,10 @@ console.log("\nthe browser's copy of what a DVC card is");
   /* The page numbers rows before the server ever sees them, so its RUN_ORDER
      has to be core's — `test-run-order.js` is what pins that. This is the other
      half: the card's OWN facts, which live only in the browser. */
-  ok("the page declares a DVC card", /dvc: \{\s*\n\s*title: 'DVC card reconciliation'/.test(wire),
+  /* The title is 'DVC (WestPac)' since the UI refresh. That rename was first
+     typed into public/index.html only, so this test — reading the wire — kept
+     passing on the old title while the built page would have reverted it. */
+  ok("the page declares a DVC card", /dvc: \{\s*\n\s*title: 'DVC \(WestPac\)'/.test(wire),
     "SOURCES has no dvc entry — the card would not be drawn at all");
   ok("...with a second slot, declared rather than special-cased",
     /pair: \{\s*\n\s*key: 'tramada'/.test(wire),

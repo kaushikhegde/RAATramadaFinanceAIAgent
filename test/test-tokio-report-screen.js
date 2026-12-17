@@ -188,12 +188,42 @@ async function main() {
        read as a job half done and left a Tramada window holding ticks that
        vanish if the tab is closed. Asked for 28-Sep-2026. */
     const up = doc.getElementById("tokioCard");
-    const buttons = [...up.querySelectorAll(".tk-acts button")];
+    /* Every button on the card except the four file pickers — NOT scoped to
+       .tk-acts, which is where the button used to live. Scoped to one
+       container, moving the button somewhere else on the card would have made
+       this check pass by finding nothing. */
+    const buttons = [...up.querySelectorAll("button")].filter((b) => !b.hasAttribute("data-tokio-pick"));
     assert.strictEqual(buttons.length, 1,
       "expected one action button, found: " + buttons.map((b) => b.textContent.trim()).join(" | "));
     assert.ok(!up.querySelector("#tokioSave"), "the separate Save Session button is back");
     assert.ok(/save session/i.test(buttons[0].textContent),
       "the button does not say it saves: " + buttons[0].textContent);
+  });
+
+  check("the run button sits beside its BR16 sentence, not in the header", () => {
+    /* It went up to a title row on 05-Oct-2026 and came back down in the UI
+       refresh: the header is a full-size h2 with the badge pushed right, and a
+       long "Reconcile in Tramada & save session …" beside it crowded both. */
+    const up = doc.getElementById("tokioCard");
+    const h2 = up.querySelector("h2");
+    assert.ok(h2 && /Tokio Marine/.test(h2.textContent), "the card has no Tokio Marine h2");
+    assert.ok(h2.querySelector(".badge"), "the status badge is not in the header");
+    assert.ok(!h2.querySelector("#tokioRun"), "the run button is in the header");
+    const acts = up.querySelector(".tk-acts");
+    assert.ok(acts && acts.querySelector("#tokioRun"), "the run button is not in .tk-acts");
+    // Together, because the sentence is what says Issue is never pressed.
+    assert.ok(/BR16\/BR18/.test(acts.textContent), "the BR16 note is not beside the button");
+  });
+
+  check("no run button at all until the four files have been read", () => {
+    /* A button in the header that cannot do anything is worse than no button:
+       the header is the first thing read on the card. */
+    const wire = fs.readFileSync(path.join(ROOT, "design", "recon-wire.html"), "utf8");
+    const at = wire.indexOf("function tokioRunButton()");
+    assert.ok(at > -1, "no tokioRunButton()");
+    const body = wire.slice(at, at + 420);
+    assert.ok(/if \(!res \|\| !res\.rows \|\| !res\.rows\.length\) return '';/.test(body),
+      "the button renders before there is anything to reconcile");
   });
 
   check("...and it sends the literal the server insists on", () => {
