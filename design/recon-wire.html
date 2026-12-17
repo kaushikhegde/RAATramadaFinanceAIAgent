@@ -44,6 +44,47 @@ header.top { display: none !important }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .side nav form { margin: 0 }
+/* Two row states: amber is "action required", whatever the mockup's red said. */
+.tdot.need{background:var(--warn)}
+/* Run overview: Action required spans BPay to TravelPay (3 of the 5 stream
+   columns), Agent activity spans IPSI to DVC (the other 2). */
+#s-overview .g-main{grid-template-columns:repeat(5,minmax(0,1fr))}
+#s-overview .g-main>:first-child{grid-column:span 3}
+#s-overview .g-main>:last-child{grid-column:span 2}
+@media(max-width:1280px){#s-overview .g-main{grid-template-columns:1fr}
+  #s-overview .g-main>:first-child,#s-overview .g-main>:last-child{grid-column:auto}}
+/* A stream card's legend wraps to two lines on a narrow card; the 11px gap is
+   for the entries side by side, not stacked. */
+.stream .legend{row-gap:2px}
+/* The Review button's cell. Not .rowact: that is display:flex, and a flex
+   table cell stops being a table cell — vertical-align:middle no longer
+   applies and the button sat at the top of a two-line row. */
+#s-overview .g-main td.act-cell{text-align:right;vertical-align:middle;white-space:nowrap}
+/* Agent activity rows run gutter to gutter. The list sits inside .card-b,
+   which already pads by --pad-card, and `.card .tl` added the same again —
+   so every row started 56px in and the card looked half empty. The message
+   takes the rest of the row after the time. */
+#s-overview .card-b > .tl{padding-left:0;padding-right:0}
+#s-overview .card-b > .tl p{flex:1}
+/* 2px lower than `.tl time`'s 1px, so the smaller mono time sits on the
+   message's first line instead of riding above it. */
+#s-overview .card-b > .tl time{padding-top:3px}
+/* EVERY EMPTY STATE LOOKS THE SAME. "Nothing here yet", "Nothing matches that
+   filter", "No run has been recorded yet" — one size, one grey. They had been
+   .muted, which sets a colour and no size, so each took its container's: 12px
+   in the audit and Tokio tables, 14px elsewhere; and in Agent activity
+   `.tl p` out-ranked .muted and turned it body grey. !important because the
+   class has to win over whichever table it lands in, and that is all it does. */
+.zero{font-size:var(--fs-base)!important;color:var(--ink-3)!important;font-weight:400}
+/* THE REPORT PAGE'S DROPDOWNS, EQUAL SPACE ON BOTH SIDES. The browser's own
+   arrow ignores padding-right and sits about 4px from the border, so the text
+   had 12px on its left and the arrow almost none on its right. The native arrow
+   is switched off and drawn at the same 12px inset as the text instead; the
+   36px right padding is that 12px, the 12px arrow, and a 12px gap before it.
+   Id-scoped so it out-ranks the later `.filters select` control rule. */
+#inboxGrid .filters select{
+  -webkit-appearance:none;appearance:none;padding:0 36px 0 12px;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%236b7080' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center/12px 12px}
 
 <!--@SCRIPT-->
 <!-- ══════════════════════════════════════════════════════════════════════
@@ -664,7 +705,7 @@ header.top { display: none !important }
       '<div style="overflow-x:auto"><table style="min-width:100%;table-layout:fixed"><thead><tr>' +
       '<th>Name in MINT / TravelPay</th><th>Tramada creditor</th><th style="width:90px"></th>' +
       '</tr></thead><tbody>' +
-      (rows || '<tr><td colspan="3" style="padding:26px;text-align:center" class="muted">' +
+      (rows || '<tr><td colspan="3" style="padding:26px;text-align:center" class="zero">' +
         'No mappings yet — upload a file, or Add supplier above.</td></tr>') +
       '</tbody></table></div>' +
       '<div style="padding:10px 14px"><span class="muted" id="csHint"></span>' +
@@ -1277,7 +1318,7 @@ header.top { display: none !important }
               '<td class="detail">' + esc(detailOf(e)) + '</td>' +
             '</tr>';
           }).join('') + '</tbody></table></div>'
-        : '<div class="muted" style="padding:26px;text-align:center">Nothing matches those filters.</div>') +
+        : '<div class="zero" style="padding:26px;text-align:center">Nothing matches those filters.</div>') +
       '<div class="au-note">' +
         'The screen reads the most recent events the server holds in memory. ' +
         'Anything older is in the daily files on the data volume, and ' +
@@ -2316,7 +2357,7 @@ header.top { display: none !important }
         let bin = '';
         for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
         if (!ws || ws.readyState !== 1) {
-          reject(kind, file.name, 'not connected to the server — is it still running?', part);
+          reject(kind, file.name, 'not connected to the server', part);
           return;
         }
         hint(slot, 'Reading ' + esc(file.name) + '…');
@@ -2338,7 +2379,7 @@ header.top { display: none !important }
         let bin = '';
         for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
         if (!ws || ws.readyState !== 1) {
-          reject(kind, file.name, 'not connected to the server — is it still running?', part);
+          reject(kind, file.name, 'not connected to the server', part);
           return;
         }
         hint(slot, 'Reading ' + esc(file.name) + '…');
@@ -2378,16 +2419,21 @@ header.top { display: none !important }
   const badge = (v) => {
     if (v === 'Allocated' || v === 'Reconciled') return '<span class="badge b-ok">' + v + '</span>';
     if (v === 'Part allocated') return '<span class="badge b-warn">Part allocated</span>';
-    if (v === 'Not allocated' || v === 'Not reconciled') return '<span class="badge b-err">' + v + '</span>';
+    // Amber, not red: a row that is not allocated or not reconciled is one a
+    // person has to act on — the same "action required" as everywhere else.
+    // Red is kept for a run that failed, not for a row that needs a look.
+    if (v === 'Not allocated' || v === 'Not reconciled') return '<span class="badge b-warn">' + v + '</span>';
     if (v === 'Running') return '<span class="badge b-ai">running</span>';
     return '<span class="badge b-mute">' + esc(v || 'pending') + '</span>';
   };
+  /* Two states, the overview's two: green reconciled, amber action required.
+     It used to ask for Allocated AND Reconciled before going green, and Mint,
+     TravelPay, IPSI and DVC allocate nothing — so a perfectly reconciled
+     checks-only row sat amber for ever, reading as work to do. A row carrying
+     a remark, a skipped line, or anything NEEDS_ACTION catches is amber,
+     whatever else it says — that is what the Remarks column IS. */
   const dot = (r) =>
-    r.allocation === 'Allocated' && r.reconciliation === 'Reconciled' ? 'done'
-      // A row carrying a remark needs a person, whatever else it says — that is
-      // what the Remarks column IS. A skipped line is the same thing.
-      : r.skipped || r.remark || r.allocation === 'Not allocated' ||
-        r.reconciliation === 'Not reconciled' ? 'need' : 'rev';
+    r.reconciliation === 'Reconciled' && !r.skipped && !NEEDS_ACTION(r) ? 'done' : 'need';
 
   let filter = 'all';
   let search = '';
@@ -2413,8 +2459,8 @@ header.top { display: none !important }
      reconciled, and anything carrying a remark — the remarks ARE the business
      rules' way of saying "a human decides this one".
 
-     RECEIPTED means a receipt reached Tramada. Only BPay files receipts, so on
-     a Mint or TravelPay run this tab is legitimately empty rather than wrong. */
+     RECEIPTED was dropped from the Status dropdown on request, 05-Nov-2026,
+     after the chip row it also fed was removed. */
   const NEEDS_ACTION = (r) =>
     !!r.error ||
     !!r.mismatch ||
@@ -2425,10 +2471,10 @@ header.top { display: none !important }
   const TABS = [
     ['all', 'All', () => true],
     ['action', 'Action required', NEEDS_ACTION],
-    ['receipted', 'Receipted', (r) => !!(r.receiptNo && String(r.receiptNo).trim())],
     ['done', 'Reconciled', (r) => r.reconciliation === 'Reconciled'],
   ];
   const filters = () => TABS;
+  const SEARCH_HINT = 'Search by reference or booking no.';
 
   // The search box searches what a person has in front of them: the reference
   // they were given, the booking they are chasing, the receipt number they are
@@ -2582,30 +2628,10 @@ header.top { display: none !important }
       const rp0 = $('#reportPane');
       if (rp0) rp0.style.display = 'none';
       pane.style.display = '';
-      const rows0 = tokioSheetRows();
       if (!TOKIO_TABS.some(([k]) => k === tokioFilter)) tokioFilter = 'all';
 
-      /* The same chips the other reports get, counting the same way: what is
-         left after the chip's own test, before the search box narrows it. */
-      const tri0 = $('#inboxGrid .triage');
-      if (tri0) {
-        tri0.innerHTML = TOKIO_TABS.map(([k, label, fn]) =>
-          '<button class="tri' + (tokioFilter === k ? ' on' : '') + '" data-tf="' + k + '">' +
-          label + ' <span class="n">' + rows0.filter(fn).length + '</span></button>').join('') +
-          '<div class="spacer"></div><span class="badge ' +
-          (tokio.run && tokio.run.savedSession ? 'b-ok' : 'b-mute') +
-          '" style="margin-bottom:8px">' +
-          (tokio.run && tokio.run.savedSession
-            ? 'session ' + esc(tokio.run.label) + ' saved'
-            : tokio.result ? 'Tokio Marine \u00b7 monthly' : 'no Tokio run yet') +
-          '</span>';
-        tri0.querySelectorAll('.tri').forEach((b) => {
-          b.onclick = () => { tokioFilter = b.dataset.tf; render(); };
-        });
-      }
-      /* The Status dropdown is the same control as the chips — it exists for
-         the narrow screens where the chip row wraps — so it carries the same
-         options rather than the statement-line ones, which mean nothing here. */
+      /* The Status dropdown carries the Tokio card's own chip options rather
+         than the statement-line ones, which mean nothing here. */
       const st0 = $('#ibState');
       if (st0) {
         st0.innerHTML = TOKIO_TABS.map(([k, label]) =>
@@ -2616,7 +2642,7 @@ header.top { display: none !important }
       const box0 = $('#ibSearch');
       if (box0) box0.placeholder = 'Search policy, booking, branch or reference\u2026';
       renderTokioReport();
-      pane.innerHTML = '<table><tbody><tr><td class="muted" ' +
+      pane.innerHTML = '<table><tbody><tr><td class="zero" ' +
         'style="padding:22px;text-align:center">' +
         (tokio.result || tokio.run
           ? 'Tokio Marine is a monthly creditor reconciliation, not a statement-line ' +
@@ -2635,27 +2661,19 @@ header.top { display: none !important }
     const SET = filters();
     if (!SET.some(([k]) => k === filter)) filter = 'all';    // chips differ per report
 
-    const tri = $('#inboxGrid .triage');
-    if (tri) {
-      tri.innerHTML = SET.map(([k, label, fn]) =>
-        '<button class="tri' + (filter === k ? ' on' : '') + '" data-f="' + k + '">' + label +
-        ' <span class="n">' + all.filter(fn).length + '</span></button>').join('') +
-        /* POC feedback — "'Finished' pill in Run activity and tab bar to have
-           light green background". `b-ok` is the palette's existing light
-           green; a finished run reading grey said "nothing here" when it meant
-           "this worked". Live stays indigo, past runs and no-run stay grey. */
-        '<div class="spacer"></div><span class="badge ' +
-        (running && !viewing ? 'b-ai' : (!viewing && results.length ? 'b-ok' : 'b-mute')) +
-        '" style="margin-bottom:8px">' +
-        (viewing ? 'past run' : running ? '✦ live run' : results.length ? 'run finished' : 'no run yet') +
-        '</span>';
-      tri.querySelectorAll('.tri').forEach((b) => { b.onclick = () => { filter = b.dataset.f; render(); }; });
-    }
+    // The Tokio branch above rewrites this hint; put it back on the way out.
+    const box1 = $('#ibSearch');
+    if (box1) box1.placeholder = SEARCH_HINT;
     const state = $('#ibState');
     if (state) {
       state.innerHTML = SET.map(([k, label]) =>
         '<option value="' + k + '">' + (k === 'all' ? 'Any status' : label) + '</option>').join('');
       state.value = filter;
+      /* Re-attached on every render, not once at mount: the Tokio branch above
+         points this same select at `tokioFilter`, and with the chip row gone it
+         is the only status control — left pointing at Tokio after switching
+         back, it would filter nothing on the statement-line table. */
+      state.onchange = () => { filter = state.value; render(); };
     }
 
     const fn = (SET.find((f) => f[0] === filter) || SET[0])[2];
@@ -2767,7 +2785,7 @@ header.top { display: none !important }
 
     pane.innerHTML = '<table><thead><tr>' + head + '</tr></thead><tbody>' +
       (shown.length ? body
-        : '<tr><td colspan="' + cols + '" style="padding:26px;text-align:center" class="muted">' +
+        : '<tr><td colspan="' + cols + '" style="padding:26px;text-align:center" class="zero">' +
           (all.length ? 'Nothing matches that filter.'
             : (loaded().length
                 ? 'Nothing here yet — press Start run on Sources &amp; upload.'
@@ -2778,7 +2796,7 @@ header.top { display: none !important }
                 : ((tokio && (tokio.result || tokio.run))
                     ? 'No statement-line report in this run — the Tokio Marine ' +
                       'reconciliation is below.'
-                    : 'Load a report on Sources &amp; upload.'))) + '</td></tr>') +
+                    : 'No run has been recorded yet.'))) + '</td></tr>') +
       '</tbody></table>';
 
     afterTable(pane, all, shown);
@@ -2934,8 +2952,8 @@ header.top { display: none !important }
       '<div style="overflow-x:auto"><table style="min-width:100%"><thead><tr>' + head +
       '</tr></thead><tbody>' +
       (shown.length ? body
-        : '<tr><td colspan="' + width + '" style="padding:26px;text-align:center" class="muted">' +
-          (total ? 'Nothing matches that filter.' : 'Load a report on Sources &amp; upload.') +
+        : '<tr><td colspan="' + width + '" style="padding:26px;text-align:center" class="zero">' +
+          (total ? 'Nothing matches that filter.' : 'No run has been recorded yet.') +
           '</td></tr>') +
       '</tbody></table></div>';
 
@@ -3167,7 +3185,7 @@ header.top { display: none !important }
   function startLoginTest() {
     if (loginTest) return;
     if (!ws || ws.readyState !== 1) {
-      alertBar('err', '<b>Not connected to the server.</b> Is it still running?');
+      alertBar('err', '<b>Not connected to the server</b>');
       return;
     }
     loginTest = true;
@@ -3433,7 +3451,7 @@ header.top { display: none !important }
       if (w) { stop(w); return; }
     }
     if (!ws || ws.readyState !== 1) {
-      stop('Not connected to the server — is it still running?');
+      stop('Not connected to the server');
       return;
     }
     running = true;
@@ -3947,10 +3965,19 @@ header.top { display: none !important }
 
   const setText = (el, v) => { if (el) el.textContent = v; };
 
-  /* The stream cards' own shape: `big` is "186 / 194", the bar is three
-     proportional segments and the legend is three counts. Written through the
-     nodes that are already there, so the card keeps its icon, its heading and
-     its colours. */
+  /* The stream cards' own shape: `big` is "186 / 194", the bar is two
+     proportional segments and the legend is two counts — green "reconciled",
+     amber "action required". Written through the nodes that are already there,
+     so the card keeps its icon, its heading and its colours.
+
+     TWO STATES, NOT THREE. The mockup's cards carried a third, red segment
+     ("no booking", "unmatched", "awaiting") and a per-card vocabulary for all
+     three. Every row that is not reconciled is one a person has to touch, so
+     RAA asked for exactly two states, worded the same on every card and on
+     the Reconciliation report. Anything not reconciled — review or failed —
+     counts as action required. A third segment or legend entry, if the markup
+     still has one (a rebuild from the client's mockup would), is hidden here
+     rather than left reading "0 unmatched" in red. */
   function fillStream(card, o) {
     if (!card) return;
     const total = o.total || 0;
@@ -3965,22 +3992,23 @@ header.top { display: none !important }
       else big.insertBefore(document.createTextNode(String(o.done)), big.firstChild);
       setText(big.querySelector('em'), ' / ' + total);
     }
+    const action = (o.review || 0) + (o.bad || 0);
     const bar = card.querySelectorAll('.bar i');
-    if (bar.length >= 3) {
+    if (bar.length >= 2) {
       bar[0].style.width = pctOf(o.done) + '%';
-      bar[1].style.width = pctOf(o.review) + '%';
-      bar[2].style.width = pctOf(o.bad) + '%';
+      bar[1].style.width = pctOf(action) + '%';
+      for (let i = 2; i < bar.length; i++) bar[i].style.display = 'none';
     }
     const legend = card.querySelectorAll('.legend span');
-    // The legend's wording belongs to the card ("171 done", "36 receipted") —
-    // only the number in front of it changes.
-    [o.done, o.review, o.bad].forEach((n, i) => {
-      const sp = legend[i];
-      if (!sp) return;
-      const sw = sp.querySelector('.sw');
-      sp.textContent = ' ' + n + ' ' + sp.textContent.trim().replace(/^\d[\d,]*\s*/, '');
-      if (sw) sp.insertBefore(sw, sp.firstChild);
-    });
+    [[o.done, 'reconciled', 'var(--ok)'], [action, 'action required', 'var(--warn)']]
+      .forEach(([n, label, colour], i) => {
+        const sp = legend[i];
+        if (!sp) return;
+        const sw = sp.querySelector('.sw');
+        sp.textContent = ' ' + n + ' ' + label;
+        if (sw) { sw.style.background = colour; sp.insertBefore(sw, sp.firstChild); }
+      });
+    for (let i = 2; i < legend.length; i++) legend[i].style.display = 'none';
   }
 
   /**
@@ -4117,34 +4145,49 @@ header.top { display: none !important }
 
   /* ── "Need your reaction" ──
      The mockup's own row: a dot, the item over its reference, a stream badge,
-     the issue, amount, variance, the proposal, and a Review button. Rows are
-     built to that exact shape — same tags, same classes — because this table
-     is the client's and only its CONTENTS are ours. */
+     the issue, amount, variance and a Review button. Rows are built to that
+     exact shape — same tags, same classes — because this table is the
+     client's and only its CONTENTS are ours.
+
+     The mockup's "Agent proposal" column is gone at RAA's request: it was the
+     one column that did not fit once the card was narrowed to three of the
+     five stream cards, and the Review button goes to the row that says it. */
   function fillReaction(host, items, hasRun) {
     const tbody = host.querySelector('.g-main table tbody');
     if (!tbody) return;
+    tbody.parentNode.querySelectorAll('thead th').forEach((th) => {
+      if (th.textContent.trim() === 'Agent proposal') th.remove();
+    });
+    // The mockup's first column held the status dot; it has no heading.
+    const first = tbody.parentNode.querySelector('thead th');
+    if (first && !first.textContent.trim()) first.remove();
     if (!items.length) {
       // "Every row reconciled" is a claim, and it is false when there has been
       // no row to reconcile. Two different nothings.
-      tbody.innerHTML = '<tr><td class="mid"></td><td class="mid muted" colspan="7">' +
+      tbody.innerHTML = '<tr><td class="mid zero" colspan="6">' +
         (hasRun ? 'Nothing needs a person — every row in the last run reconciled.'
                 : 'Nothing to react to yet.') + '</td></tr>';
       return;
     }
     tbody.innerHTML = items.map((r) => {
-      const variance = r.variance
-        ? '<td class="num mid" style="color:var(--warn)">' + esc(r.variance.slice(0, 40)) + '</td>'
+      /* No variance is a dash, never "0" or "0.00" — a zero in an amber
+         Variance column reads as a figure somebody has to look at. Any amount
+         that is zero counts ("$0.00", "-0.00", "+0"); a sentence is kept. */
+      const v = String(r.variance || '').trim();
+      const zero = /^[+\-−]?\$?0+(\.0+)?$/.test(v.replace(/,/g, ''));
+      const variance = v && !zero
+        ? '<td class="num mid" style="color:var(--warn)">' + esc(v.slice(0, 40)) + '</td>'
         : '<td class="num muted mid">—</td>';
+      // No status dot: every row in this card is "action required" by being
+      // here, so a dot on each said nothing the card's heading does not.
       return '<tr>' +
-        '<td class="mid"><span class="tdot ' + (r.kind === 'rev' ? 'rev' : 'need') + '"></span></td>' +
         '<td class="mid"><b>' + esc(r.item) + '</b>' +
           (r.ref ? '<div class="muted ref">' + esc(r.ref) + '</div>' : '') + '</td>' +
         '<td class="mid"><span class="badge b-mute">' + esc(r.stream) + '</span></td>' +
         '<td class="mid">' + esc(r.issue) + '</td>' +
         '<td class="num mid">' + esc((r.amountCents / 100).toFixed(2)) + '</td>' +
         variance +
-        '<td class="muted mid">' + esc((r.proposal || '').slice(0, 90)) + '</td>' +
-        '<td class="rowact mid"><button class="btn sm" data-go="inbox" data-run="' + esc(r.runId) + '">Review</button></td>' +
+        '<td class="mid act-cell"><button class="btn sm" data-go="inbox" data-run="' + esc(r.runId) + '">Review</button></td>' +
         '</tr>';
     }).join('');
   }
@@ -4156,7 +4199,7 @@ header.top { display: none !important }
     const ul = host.querySelector('.g-main .tl');
     if (!ul) return;
     if (!lines.length) {
-      ul.innerHTML = '<li><time>—</time><p class="muted">No run has been recorded yet.</p></li>';
+      ul.innerHTML = '<li><p class="zero">No run has been recorded yet.</p></li>';
       return;
     }
     const clock = (iso) => {
@@ -4316,6 +4359,12 @@ header.top { display: none !important }
        be worse than one gap in a row of controls. */
     const shop = document.querySelector('#ibShop');
     if (shop) shop.style.display = 'none';
+    /* The mockup's chip row (All / Action required / Receipted / Reconciled
+       and a run-status pill) is removed on request, 05-Nov-2026: it repeated
+       the Status dropdown in the row above it. The mockup is never edited, so
+       it goes here. */
+    const triRow = document.querySelector('#inboxGrid .triage');
+    if (triRow) triRow.remove();
     mountRunPicker();
     mountReportPicker();
     // NOT `state` — hideUnwired already has a `const state` for the top bar's
@@ -4329,7 +4378,7 @@ header.top { display: none !important }
     }
     const box = document.getElementById('ibSearch');
     if (box) {
-      box.placeholder = 'Search reference, booking or receipt…';
+      box.placeholder = SEARCH_HINT;
       box.oninput = () => { search = box.value.trim().toLowerCase(); render(); };
     }
 
@@ -4851,7 +4900,7 @@ header.top { display: none !important }
           : '') +
         '</span></div>' +
       (shown.length ? ''
-        : '<div class="muted" style="padding:18px;text-align:center">Nothing matches that filter.</div>') +
+        : '<div class="zero" style="padding:18px;text-align:center">Nothing matches that filter.</div>') +
       '<div class="tk-scroll"><table class="tk-tbl"><thead><tr>' +
         head.map((h) => '<th>' + esc(h) + '</th>').join('') +
       '</tr></thead><tbody>' + body + '</tbody></table></div>' +

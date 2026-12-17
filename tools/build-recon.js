@@ -104,6 +104,11 @@ out = out.replace(/<title>[^<]*<\/title>/, () =>
   '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n' +
   '<link rel="apple-touch-icon" href="/favicon.svg">');
 
+/* The mockup's closing tag line ("UI mockup · … · all figures illustrative").
+   It describes a mockup and this is not one, so it is cut here rather than from
+   public/index.html, which the next build would regenerate with it back in. */
+out = out.replace(/\s*<p class="foot-note">[\s\S]*?<\/p>/, "");
+
 out = out.replace("</style>", () => part("CSS") + "</style>");
 
 // No NAV block: the app switcher belonged to a two-page app. This one has a
